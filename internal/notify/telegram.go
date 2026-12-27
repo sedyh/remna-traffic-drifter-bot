@@ -245,13 +245,13 @@ func (t *Telegram) send(ctx context.Context, chatID string, threadID int, text s
 
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, apiURL, bytes.NewReader(body))
 		if err != nil {
-			return err
+			return telegramRequestError("sendMessage", err)
 		}
 		req.Header.Set("Content-Type", "application/json")
 
 		resp, err := t.client.Do(req)
 		if err != nil {
-			return err
+			return telegramRequestError("sendMessage", err)
 		}
 
 		raw, _ := io.ReadAll(resp.Body)
@@ -269,7 +269,7 @@ func (t *Telegram) send(ctx context.Context, chatID string, threadID int, text s
 			continue
 		}
 
-		return fmt.Errorf("chat %s: %s %s", chatID, resp.Status, string(raw))
+		return fmt.Errorf("telegram sendMessage: HTTP %d", resp.StatusCode)
 	}
 
 	return fmt.Errorf("chat %s: rate limit, gave up after %d retries", chatID, maxSendRetries)

@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 )
 
@@ -86,19 +88,19 @@ func (t *Telegram) apiGet(ctx context.Context, method, query string) ([]byte, er
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return nil, err
+		return nil, telegramRequestError(method, err)
 	}
 	resp, err := t.client.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, telegramRequestError(method, err)
 	}
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, err
+		return nil, telegramRequestError(method, err)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("telegram %s: %s %s", method, resp.Status, string(raw))
+		return nil, fmt.Errorf("telegram %s: HTTP %d", method, resp.StatusCode)
 	}
 	return raw, nil
 }
@@ -111,20 +113,35 @@ func (t *Telegram) apiPost(ctx context.Context, method string, body []byte) ([]b
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bodyReader)
 	if err != nil {
-		return nil, err
+		return nil, telegramRequestError(method, err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := t.client.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, telegramRequestError(method, err)
 	}
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, err
+		return nil, telegramRequestError(method, err)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("telegram %s: %s %s", method, resp.Status, string(raw))
+		return nil, fmt.Errorf("telegram %s: HTTP %d", method, resp.StatusCode)
 	}
 	return raw, nil
+}
+
+// net/http errors can contain the entire request URL, including the bot token.
+// Only propagate well-known sentinel errors, never the transport error text.
+func telegramRequestError(method string, err error) error {
+	for _, cause := range []error{context.Canceled, context.DeadlineExceeded, io.ErrUnexpectedEOF, io.EOF} {
+		if errors.Is(err, cause) {
+			return fmt.Errorf("telegram %s: %w", method, cause)
+		}
+	}
+	var network net.Error
+	if errors.As(err, &network) && network.Timeout() {
+		return fmt.Errorf("telegram %s: network timeout", method)
+	}
+	return fmt.Errorf("telegram %s: request failed", method)
 }
