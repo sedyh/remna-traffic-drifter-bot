@@ -1,6 +1,6 @@
 # Remna Traffic Drifter Bot
 
-<img width="300" alt="drifter-preview" src="https://github.com/user-attachments/assets/0aa1956b-e23f-4e41-aa5c-f64c45fe9194" />
+<img width="660" alt="Telegram alert before and after pressing Fix → DAY to correct the reset strategy" src="https://raw.githubusercontent.com/sedyh/remna-traffic-drifter-bot/main/docs/drifter-preview.png?v=2" />
 
 [![DockerHub](https://img.shields.io/badge/DockerHub-remna--traffic--drifter--bot-blue?style=for-the-badge)](https://hub.docker.com/r/sedyh/remna-traffic-drifter-bot)
 
