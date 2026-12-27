@@ -37,16 +37,17 @@ type internalSquad struct {
 }
 
 type User struct {
-	ID                     int64           `json:"id"`
-	Username               string          `json:"username"`
-	Status                 string          `json:"status"`
-	Tag                    string          `json:"tag"`
-	TrafficLimitBytes      int64           `json:"trafficLimitBytes"`
-	TrafficLimitStrategy   string          `json:"trafficLimitStrategy"`
-	CreatedAt              *time.Time      `json:"createdAt"`
-	LastTrafficResetAt     *time.Time      `json:"lastTrafficResetAt"`
-	UserTraffic            *UserTraffic    `json:"userTraffic"`
-	ActiveInternalSquads   []internalSquad `json:"activeInternalSquads"`
+	ExpireAt             *time.Time      `json:"expireAt"`
+	ID                   int64           `json:"id"`
+	Username             string          `json:"username"`
+	Status               string          `json:"status"`
+	Tag                  string          `json:"tag"`
+	TrafficLimitBytes    int64           `json:"trafficLimitBytes"`
+	TrafficLimitStrategy string          `json:"trafficLimitStrategy"`
+	CreatedAt            *time.Time      `json:"createdAt"`
+	LastTrafficResetAt   *time.Time      `json:"lastTrafficResetAt"`
+	UserTraffic          *UserTraffic    `json:"userTraffic"`
+	ActiveInternalSquads []internalSquad `json:"activeInternalSquads"`
 }
 
 func (u User) IDString() string {

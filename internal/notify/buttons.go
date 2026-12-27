@@ -39,6 +39,18 @@ func issueKeyboard(i check.Issue) *inlineKeyboard {
 	if i.UserID == 0 {
 		return nil
 	}
+	if i.Source != "" {
+		if i.Action == "" {
+			return nil
+		}
+		label := "Set strategy → " + i.ExpectedStrategy
+		if i.Kind == check.IssueStaleReset {
+			label = "Reset traffic"
+		}
+		return &inlineKeyboard{InlineKeyboard: [][]inlineButton{{{
+			Text: label, CallbackData: EncodeCallback(i.Action, i.UserID),
+		}}}}
+	}
 	switch i.Kind {
 	case check.IssueWrongStrategy, check.IssueStaleReset:
 		return &inlineKeyboard{InlineKeyboard: [][]inlineButton{{

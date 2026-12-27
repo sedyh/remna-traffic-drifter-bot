@@ -28,6 +28,8 @@ func HasScheduledReset(strategy string) bool {
 }
 
 type Issue struct {
+	Source           string
+	Action           string
 	Kind             string
 	UserID           int64
 	Username         string
@@ -82,6 +84,7 @@ func Run(users []panel.User, opt Options) []Issue {
 				TrafficLimit:     meta.limit,
 				ActualStrategy:   strategy,
 				ExpectedStrategy: expected,
+				StaleAfter:       staleAfter,
 				CheckedAt:        now,
 			})
 			continue

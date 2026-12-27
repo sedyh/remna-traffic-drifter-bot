@@ -22,6 +22,7 @@ type CallbackQuery struct {
 		Chat struct {
 			ID int64 `json:"id"`
 		} `json:"chat"`
+		ThreadID  int `json:"message_thread_id"`
 		MessageID int `json:"message_id"`
 	} `json:"message"`
 }

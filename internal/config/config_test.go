@@ -72,12 +72,12 @@ func TestParseUntaggedRule(t *testing.T) {
 }
 
 func TestParseMonthRollingRules(t *testing.T) {
-	rules, err := parseTagRules("MIN_SUB:MONTH_ROLLING:35d")
+	rules, err := parseTagRules("ROLLING_PLAN:MONTH_ROLLING:35d")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rules["MIN_SUB"].Strategy != "MONTH_ROLLING" || rules["MIN_SUB"].StaleAfter != 35*24*time.Hour {
-		t.Fatalf("MIN_SUB: %+v", rules["MIN_SUB"])
+	if rules["ROLLING_PLAN"].Strategy != "MONTH_ROLLING" || rules["ROLLING_PLAN"].StaleAfter != 35*24*time.Hour {
+		t.Fatalf("ROLLING_PLAN: %+v", rules["ROLLING_PLAN"])
 	}
 	rule, err := parseUntaggedRule("month_rolling")
 	if err != nil {
@@ -89,12 +89,12 @@ func TestParseMonthRollingRules(t *testing.T) {
 }
 
 func TestParseDayRule(t *testing.T) {
-	rules, err := parseTagRules("SUB_MIN:DAY:25h")
+	rules, err := parseTagRules("DAILY_PLAN:DAY:25h")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rules["SUB_MIN"].Strategy != "DAY" || rules["SUB_MIN"].StaleAfter != 25*time.Hour {
-		t.Fatalf("SUB_MIN: %+v", rules["SUB_MIN"])
+	if rules["DAILY_PLAN"].Strategy != "DAY" || rules["DAILY_PLAN"].StaleAfter != 25*time.Hour {
+		t.Fatalf("DAILY_PLAN: %+v", rules["DAILY_PLAN"])
 	}
 }
 

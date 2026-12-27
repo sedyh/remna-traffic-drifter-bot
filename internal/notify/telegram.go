@@ -96,7 +96,7 @@ func formatStrategy(s string) string {
 }
 
 func formatIssueFromCheck(i check.Issue, panelBase string) string {
-	return formatIssueLines(i.Kind, issueFields{
+	text := formatIssueLines(i.Kind, issueFields{
 		username:         i.Username,
 		userID:           i.UserID,
 		panelBase:        panelBase,
@@ -109,6 +109,10 @@ func formatIssueFromCheck(i check.Issue, panelBase string) string {
 		lastResetAt:      i.LastResetAt,
 		checkedAt:        i.CheckedAt,
 	})
+	if i.Source != "" {
+		return escapeHTML(i.Source) + "\n" + text
+	}
+	return text
 }
 
 func formatIssueLines(kind string, i issueFields) string {

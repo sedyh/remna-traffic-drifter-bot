@@ -8,7 +8,7 @@ Requires **Remnawave Panel 3.x** (users addressed by numeric `id`, not `uuid`).
 
 Background monitor for Remnawave: polls the panel API and sends Telegram alerts when paid users have the wrong traffic reset strategy or have not had a scheduled reset for too long.
 
-Expected strategy and stale-reset threshold are configured per tariff tag in `TAG_RULES`.
+Configure reset rules by tariff tag with `TAG_RULES` or provide a [subscription snapshot](#multiple-stores-and-partner-bots) for per-plan rules.
 
 ## What it checks
 
@@ -16,10 +16,10 @@ Polls `GET /api/users` (paginated).
 
 | Type | Condition |
 |------|-----------|
-| `wrong_strategy` | `trafficLimitStrategy` does not match the strategy from `TAG_RULES` for the user tag |
+| `wrong_strategy` | `trafficLimitStrategy` does not match the expected strategy for the subscription or tag |
 | `stale_reset` | expected strategy is `MONTH`, `MONTH_ROLLING` or `DAY`, traffic was used, but `lastTrafficResetAt` is empty or older than the stale threshold |
 
-Filters:
+Tag mode filters
 
 - only tags listed in `TAG_RULES` are checked
 - `WATCH_UNTAGGED_LIMITED=true` - also checks limited users without a tag (`UNTAGGED_LIMITED_RULE`)
@@ -29,6 +29,50 @@ Filters:
 - `stale_reset` with empty `lastTrafficResetAt` is not alerted if the account is younger than the stale threshold
 
 Alerts link the subscription name to the user page in the panel. You must be logged into the panel (session cookie after sign-in).
+
+## Multiple stores and partner bots
+
+When stores share a panel, the same tag can have different reset policies. Set
+`SUBSCRIPTIONS_PATH=/catalog/current.json` instead of `TAG_RULES` and mount the
+containing directory read-only. A trusted adapter in your billing system writes a
+fresh JSON file and atomically renames it into place. The bot needs no billing
+credentials. The adapter chooses the eligible paid subscriptions, verifies plan
+ownership and excludes ambiguous bindings.
+
+Example snapshot with two independent policies for the same tag. Replace the
+example Unix timestamps with current UTC seconds and actual expiration times.
+
+```json
+{
+  "version": 1,
+  "generated_at": 1800000000,
+  "rejected": 0,
+  "subscriptions": [
+    {
+      "user_id": 101, "subscription_id": 7, "plan_id": 13,
+      "bot_id": 1, "bot_type": "partner", "bot_name": "example_partner_bot",
+      "tag": "STANDARD", "rule": "DAY:26h", "expires_at": 1802000000
+    },
+    {
+      "user_id": 102, "subscription_id": 7, "plan_id": 14,
+      "bot_id": 2, "bot_type": "separate_shop", "bot_name": "example_store_bot",
+      "tag": "STANDARD", "rule": "MONTH:33d", "expires_at": 1802000000
+    }
+  ]
+}
+```
+
+- Use the panel's numeric ID for `user_id`. Each ID may occur once. Subscription IDs must be unique within a bot.
+- The primary bot uses `bot_type=primary` and ID 0. Other bots use distinct positive IDs. Provide usernames without the @ prefix.
+- Supply a rule with a scheduled strategy and explicit positive threshold. Include the number of skipped ambiguous records in `rejected`.
+- Only active or limited, unexpired panel users with a matching tag, a positive traffic limit and an unexpired binding are checked. Unlisted users are ignored.
+- Each poll and button click rereads the snapshot. Invalid, stale or duplicate data prevents processing. Tag rules and untagged fallback are disabled in this mode.
+- Alerts identify the bot and plan. Buttons recheck the binding and drift before acting. A strategy correction only changes the strategy. A stale reset button only resets traffic. Old tag-mode buttons are rejected.
+
+Run `/traffic-drifter -check` inside the configured container to see coverage and
+issue counts without running Telegram or saving state. A nonzero exit indicates
+a read error, invalid snapshot, missing panel users, tag mismatches or rejected
+bindings. The normal polling loop logs coverage gaps and monitors valid rows.
 
 ## Docker (minimal setup)
 
@@ -42,7 +86,7 @@ Image on [Docker Hub](https://hub.docker.com/r/sedyh/remna-traffic-drifter-bot):
 
 Persistent data is stored in the `/data` volume (`STATE_PATH`, `TELEGRAM_OFFSET_PATH` by default).
 
-### Required variables
+### Connection and rule settings
 
 | Variable | Description |
 |----------|-------------|
@@ -50,7 +94,8 @@ Persistent data is stored in the `/data` volume (`STATE_PATH`, `TELEGRAM_OFFSET_
 | `PANEL_TOKEN` | API bearer token |
 | `TELEGRAM_BOT_TOKEN` | Telegram bot token |
 | `TELEGRAM_CHAT_IDS` | Comma-separated chat IDs; use `chat_id:topic_id` for forum topics |
-| `TAG_RULES` | Per-tag rules: `TAG:STRATEGY` or `TAG:STRATEGY:STALE` (comma-separated) |
+| `SUBSCRIPTIONS_PATH` | Path to an alternative JSON snapshot for multiple bots |
+| `TAG_RULES` | Required without a snapshot. Per-tag rules: `TAG:STRATEGY` or `TAG:STRATEGY:STALE` (comma-separated) |
 
 `TAG_RULES` examples:
 
@@ -65,6 +110,7 @@ Strategies: `MONTH`, `MONTH_ROLLING`, `DAY`, `NO_RESET`. Stale accepts Go durati
 
 | Variable | Default | Description |
 |----------|---------|-------------|
+| `SUBSCRIPTIONS_MAX_AGE` | `5m` | Maximum age of a subscription snapshot |
 | `TELEGRAM_SEND_INTERVAL` | `3s` | Delay between outbound messages |
 | `TELEGRAM_PROXY_URL` | - | HTTP(S) proxy for Telegram API |
 | `POLL_INTERVAL` | `15m` | Panel poll interval |

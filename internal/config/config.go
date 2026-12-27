@@ -16,15 +16,17 @@ type TelegramChat struct {
 }
 
 type Config struct {
+	SubscriptionsPath    string
+	SubscriptionsMaxAge  time.Duration
 	PanelURL             string
 	PanelToken           string
 	TelegramToken        string
 	TelegramChats        []TelegramChat
 	TelegramSendInterval time.Duration
-	TelegramProxyURL        string
-	PollInterval            time.Duration
-	StaleAfter              time.Duration
-	PageSize                int
+	TelegramProxyURL     string
+	PollInterval         time.Duration
+	StaleAfter           time.Duration
+	PageSize             int
 	StatePath            string
 	TelegramOffsetPath   string
 	TagRules             map[string]check.TagRule
@@ -73,24 +75,36 @@ func Load() (Config, error) {
 	cfg.TelegramSendInterval = sendInterval
 
 	tagRulesRaw := strings.TrimSpace(os.Getenv("TAG_RULES"))
-	if tagRulesRaw == "" {
-		return cfg, fmt.Errorf("TAG_RULES is required")
-	}
-	tagRules, err := parseTagRules(tagRulesRaw)
-	if err != nil {
-		return cfg, fmt.Errorf("TAG_RULES: %w", err)
-	}
-	cfg.TagRules = tagRules
-
-	if cfg.WatchUntaggedLimited {
-		untaggedRaw := envOr("UNTAGGED_LIMITED_RULE", "MONTH")
-		untaggedRule, err := parseUntaggedRule(untaggedRaw)
-		if err != nil {
-			return cfg, fmt.Errorf("UNTAGGED_LIMITED_RULE: %w", err)
+	cfg.SubscriptionsPath = strings.TrimSpace(os.Getenv("SUBSCRIPTIONS_PATH"))
+	if cfg.SubscriptionsPath != "" {
+		if tagRulesRaw != "" {
+			return cfg, fmt.Errorf("choose either SUBSCRIPTIONS_PATH or TAG_RULES")
 		}
-		cfg.UntaggedRule = untaggedRule
-	}
+		cfg.WatchUntaggedLimited = false
+		age, err := time.ParseDuration(envOr("SUBSCRIPTIONS_MAX_AGE", "5m"))
+		if err != nil || age <= 0 {
+			return cfg, fmt.Errorf("SUBSCRIPTIONS_MAX_AGE must be a positive duration")
+		}
+		cfg.SubscriptionsMaxAge = age
+	} else {
+		if tagRulesRaw == "" {
+			return cfg, fmt.Errorf("TAG_RULES is required")
+		}
+		tagRules, err := parseTagRules(tagRulesRaw)
+		if err != nil {
+			return cfg, fmt.Errorf("TAG_RULES: %w", err)
+		}
+		cfg.TagRules = tagRules
 
+		if cfg.WatchUntaggedLimited {
+			untaggedRaw := envOr("UNTAGGED_LIMITED_RULE", "MONTH")
+			untaggedRule, err := parseUntaggedRule(untaggedRaw)
+			if err != nil {
+				return cfg, fmt.Errorf("UNTAGGED_LIMITED_RULE: %w", err)
+			}
+			cfg.UntaggedRule = untaggedRule
+		}
+	}
 	if cfg.PanelURL == "" {
 		return cfg, fmt.Errorf("PANEL_URL is required")
 	}

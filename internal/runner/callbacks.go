@@ -68,6 +68,11 @@ func (r *Runner) handleCallback(ctx context.Context, allowed map[string]struct{}
 		return
 	}
 
+	if r.cfg.SubscriptionsPath != "" {
+		r.handleScopedCallback(ctx, cq, chatID, action, userID)
+		return
+	}
+
 	var expected string
 	switch action {
 	case notify.CallbackFix, "s", "r":

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -12,6 +13,8 @@ import (
 )
 
 func main() {
+	checkOnly := flag.Bool("check", false, "report coverage without sending Telegram messages or writing state")
+	flag.Parse()
 	log := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
 
 	cfg, err := config.Load()
@@ -29,5 +32,12 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	if *checkOnly {
+		if err := r.CheckOnly(ctx); err != nil {
+			log.Error("check", "err", err)
+			os.Exit(1)
+		}
+		return
+	}
 	r.Loop(ctx)
 }

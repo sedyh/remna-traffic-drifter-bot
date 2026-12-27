@@ -2,10 +2,10 @@ package runner
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"time"
 
-	"github.com/sedyh/remna-traffic-drifter-bot/internal/check"
 	"github.com/sedyh/remna-traffic-drifter-bot/internal/config"
 	"github.com/sedyh/remna-traffic-drifter-bot/internal/notify"
 	"github.com/sedyh/remna-traffic-drifter-bot/internal/panel"
@@ -28,8 +28,8 @@ func New(cfg config.Config, log *slog.Logger) (*Runner, error) {
 		return nil, err
 	}
 	return &Runner{
-		cfg:    cfg,
-		panel:  panel.NewClient(cfg.PanelURL, cfg.PanelToken),
+		cfg:   cfg,
+		panel: panel.NewClient(cfg.PanelURL, cfg.PanelToken),
 		notify: notify.NewTelegram(
 			cfg.TelegramToken,
 			telegramChatsFromConfig(cfg.TelegramChats),
@@ -37,28 +37,55 @@ func New(cfg config.Config, log *slog.Logger) (*Runner, error) {
 			cfg.TelegramProxyURL,
 			cfg.PanelURL,
 		),
-		store:  store,
-		log:    log,
+		store: store,
+		log:   log,
 	}, nil
 }
 
 func (r *Runner) RunOnce(ctx context.Context) error {
+	return r.poll(ctx, false)
+}
+
+// CheckOnly reads the panel and reports coverage without Telegram or state writes.
+func (r *Runner) CheckOnly(ctx context.Context) error {
+	return r.poll(ctx, true)
+}
+
+func (r *Runner) poll(ctx context.Context, checkOnly bool) error {
 	users, err := r.panel.ListAllUsers(ctx, r.cfg.PageSize)
 	if err != nil {
 		return err
 	}
 
-	issues := check.Run(users, r.checkOptions(time.Now().UTC()))
+	issues, stats, err := r.evaluate(users, time.Now().UTC())
+	if err != nil {
+		return err
+	}
+	if r.cfg.SubscriptionsPath != "" {
+		r.log.Info("subscription coverage", "primary", stats.Primary, "partners", stats.Partners,
+			"separate_shops", stats.Shops, "missing", stats.Missing, "ineligible", stats.Ineligible,
+			"tag_mismatch", stats.TagMismatch, "rejected", stats.Rejected)
+		if stats.incomplete() {
+			r.log.Warn("incomplete subscription coverage")
+		}
+	}
+	if checkOnly {
+		r.log.Info("check done", "users_total", len(users), "issues", len(issues))
+		if stats.incomplete() {
+			return fmt.Errorf("incomplete subscription coverage")
+		}
+		return nil
+	}
 
 	active := make(map[string]struct{}, len(issues))
 	for _, issue := range issues {
-		active[state.Key(issue.Username, issue.Kind)] = struct{}{}
+		active[state.Key(subject(issue), issue.Kind)] = struct{}{}
 	}
 	r.store.SyncActive(active)
 
 	sent := 0
 	for _, issue := range issues {
-		if !r.store.ShouldNotify(issue.Username, issue.Kind) {
+		if !r.store.ShouldNotify(subject(issue), issue.Kind) {
 			continue
 		}
 		sendCtx, cancel := r.alertContext(ctx)
@@ -68,7 +95,7 @@ func (r *Runner) RunOnce(ctx context.Context) error {
 			r.log.Error("telegram send failed", "user", issue.Username, "kind", issue.Kind, "err", err)
 			continue
 		}
-		r.store.MarkNotified(issue.Username, issue.Kind)
+		r.store.MarkNotified(subject(issue), issue.Kind)
 		sent++
 		r.log.Info("alert sent", "user", issue.Username, "kind", issue.Kind)
 	}
